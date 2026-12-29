@@ -22,6 +22,7 @@ the vocabulary of icons, motion, and haptics.
 | Generated tokens | `ios/SheprdRemote/Design/Tokens.swift`, `android/app/src/main/kotlin/org/sheprd/remote/ui/design/Tokens.kt` |
 | Components | `ios/SheprdRemote/Design/`, `android/app/src/main/kotlin/org/sheprd/remote/ui/design/` |
 | Catalog | `ios/SheprdRemote/Design/Catalog/`, `android/.../ui/design/catalog/` |
+| [Offline HTML and Moonframe previews](../design/prototypes/README.md) | `just prototype` builds the sample review for design work. Check the result against the native catalogs. |
 | Catalog screenshots | `just mobile-catalog-shots` |
 
 Change a token in the JSON, run `just mobile-tokens`, and commit the JSON with

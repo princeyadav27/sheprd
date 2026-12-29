@@ -1,0 +1,58 @@
+/* Match the GPUI chat captures in docs/screenshots/chat-composer-one-line-footer. */
+.desktop {
+  --bg:#eff1f5; --card:#eff1f5; --raised:#e6e9ef; --fg:#41465f; --muted:#5a617a;
+  --blue:#2957b8; --pad:20px; --target:32px; --row:#dce0e8;
+  --chrome:12px/1.5 var(--mono);
+  position:relative; padding-bottom:24px; border-radius:10px; font-size:14px
+}
+.desktop.dark { --bg:#101318; --card:#101318; --raised:#1d1e24; --row:#2a2b33; --fg:#e5e8ef; --muted:#a3a7b3; --blue:#9dbdff; --on-blue:#0d203e }
+.desktop svg { width:14px; height:14px }
+.desktop aside,.desktop-head,.desktop .status-bar { font:var(--chrome) }
+.desktop aside { width:207px; background:var(--raised); border-right:1px solid var(--rule); display:flex; flex-direction:column; overflow:auto }
+.desktop aside>.row { min-height:32px; padding-inline:10px }
+.desktop aside .section-title { font:inherit; margin:4px 8px; color:var(--muted) }
+.desktop .active { padding:4px 8px; background:var(--row); width:100% }
+.desktop .active>.row:last-child { padding-left:22px; color:var(--blue) }
+.desktop .agent-list { margin-top:auto; min-height:46%; border-top:1px solid var(--rule) }
+.desktop .agent-list .row { gap:5px }
+.desktop .agent-list .label { white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+.desktop .status-bar { position:absolute; bottom:0; left:0; right:0; height:24px; padding:0 10px; background:var(--raised); border-top:1px solid var(--rule) }
+.desktop .tabs { background:var(--raised); height:32px; padding-right:12px }
+.desktop .tab { background:var(--row); padding:6px 12px }
+.desktop .chat-bar { padding:6px 14px; border-bottom:1px solid var(--rule) }
+.desktop .layout { min-height:26px; padding-inline:6px }
+.desktop .bubble { max-width:88%; width:fit-content; background:var(--row); font-weight:400; border-radius:9px; padding:9px 12px }
+.desktop .transcript p { margin-bottom:var(--space-xxl) }
+.desktop .transcript .message { position:relative; padding-left:36px }
+.desktop .message p { margin-top:4px }
+.desktop .message::before { content:''; width:1px; background:var(--rule); position:absolute; left:11px; top:24px; bottom:0 }
+.desktop .avatar { position:absolute; display:grid; place-items:center; width:23px; height:23px; border-radius:50%; background:var(--row); left:0 }
+.desktop .review { padding:8px 12px; font-size:14px; border-radius:9px; border:1px solid var(--rule) }
+.desktop .review .label { display:flex; justify-content:space-between; flex-wrap:wrap; gap:4px }
+.desktop .review .row,.desktop .completion,.desktop .steps,.desktop .details small { font-size:12px }
+.desktop .review .row { margin:0 }
+.desktop .turn { margin-top:8px }
+.desktop .completion { color:var(--muted); font-weight:400 }
+.desktop .completion svg:first-child { color:var(--done) }
+.desktop .composer { border-radius:14px; background:var(--raised); width:min(720px,100% - 40px); padding:5px 8px; margin-bottom:4px }
+.desktop .composer textarea { font-size:14px }
+.desktop .composer button { background:var(--fg); color:var(--card) }
+.desktop .attachment { display:none }
+.desktop .footer { margin:0 auto 18px; width:min(720px,100% - 40px); font-size:12px; gap:5px; flex-wrap:wrap }
+.desktop .footer small { font-size:11px }
+.chip { display:flex; align-items:center; gap:4px; background:var(--row); border-radius:7px; padding:4px 6px }
+.chip svg { width:12px }
+.desktop .group,.desktop .comment,.desktop .sample { border:1px solid var(--rule); border-radius:9px }
+.desktop .heading { font:var(--chrome); border-bottom:1px solid var(--rule); min-height:40px; padding:4px 10px }
+.desktop .file { padding:10px }
+.desktop .line { min-height:26px }
+.desktop .line .gutter { display:block }
+.desktop .line .single { display:none }
+.desktop .summary { margin-top:10px; font-size:14px }
+@media(max-width:760px) {
+  .desktop aside,.desktop .toggle-sidebar { display:none }
+  .desktop .footer .chip:nth-child(n+5) { display:none }
+  .desktop .chat-bar { gap:5px; padding-inline:6px }
+  .desktop .chat-bar .label { white-space:nowrap; text-overflow:ellipsis; overflow:hidden }
+  .desktop .status-bar { font-size:10px; gap:4px }
+}

@@ -1,0 +1,64 @@
+{
+  "project": "Studio",
+  "branch": "upload-retry",
+  "title": "Retry failed uploads",
+  "question": "Why does an upload fail when I switch from Wi-Fi to cellular?",
+  "answer": "The upload stops on the first network error. We can retry it when the connection comes back.",
+  "prompt": "Retry up to three times and test a dropped connection.",
+  "result": "Uploads now retry up to three times. The delay doubles after each failed attempt.",
+  "test": "The new test drops the first request and checks that the next one succeeds.",
+  "duration": "Finished in 46s",
+  "time": "09:41",
+  "started": "Dec 12, 09:40",
+  "model": "GPT-5.4",
+  "effort": "High",
+  "checked": ["All four upload tests passed.", "The backoff stops after the third retry."],
+  "steps": [
+    ["Read", "src/upload/retry.ts"],
+    ["Edit", "Retry after network errors"],
+    ["Edit", "tests/upload/retry.test.ts"],
+    ["Run", "4 tests passed"]
+  ],
+  "next": "Run the upload tests on a slow connection",
+  "scopes": [
+    {"label": "Latest turn", "source": "Turn 4", "paths": ["src/upload/retry.ts", "tests/upload/retry.test.ts"]},
+    {"label": "Uncommitted", "source": "Working tree", "paths": ["src/upload/retry.ts"]},
+    {"label": "Branch", "source": "Branch", "paths": ["src/upload/retry.ts", "tests/upload/retry.test.ts", "docs/uploads.md"]}
+  ],
+  "draft": "Update the docs too.",
+  "files": [
+    {
+      "path": "src/upload/retry.ts",
+      "start": 38,
+      "lines": [
+        " async function upload(file) {",
+        "-  return send(file)",
+        "+  for (let n = 0; ; n++) {",
+        "+    try {",
+        "+      return await send(file)",
+        "+    } catch (err) {",
+        "+      if (n >= 3) throw err",
+        "+      await wait(500 * 2 ** n)",
+        "+    }",
+        "+  }",
+        " }"
+      ]
+    },
+    {
+      "path": "tests/upload/retry.test.ts",
+      "start": 14,
+      "lines": [
+        "+it('retries once', async () => {",
+        "+  const send = dropFirst()",
+        "+  await upload(file)",
+        "+  expect(send.calls).toBe(2)",
+        "+})"
+      ]
+    },
+    {
+      "path": "docs/uploads.md",
+      "start": 9,
+      "lines": ["+Uploads retry up to three times."]
+    }
+  ]
+}

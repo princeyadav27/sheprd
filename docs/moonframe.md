@@ -5,6 +5,8 @@ the [Moonframe](https://moonframe.dev) beta. To try it, turn on **Settings >
 General > Moonframe window (beta)** and restart Sheprd, or set
 `moonframe_window = true` under `[features]` in your configuration.
 
+For a standalone comparison with HTML, see the [design previews](../design/prototypes/README.md). They run with synthetic data and leave the window setting alone.
+
 ## Choosing a window
 
 A plain launch follows your setting. For a single launch, use

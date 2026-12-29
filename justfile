@@ -127,6 +127,10 @@ bench-moonframe herdr rounds="3":
     cargo build --locked --release -p sheprd-gpui
     scripts/bench_frames.py --herdr "{{herdr}}" --rounds "{{rounds}}" "classic=target/release/sheprd --classic" "moonframe=/usr/bin/env SHEPRD_MOONFRAME=1 target/release/sheprd"
 
+# Build the offline HTML design preview and, with Moonframe installed, its Luau counterpart.
+prototype:
+    node design/prototypes/build.mjs
+
 # Compare UI variants written as GPUI code in `file` (the built-in demo when
 # empty) in a native window. "Send to agent" types the notes into the calling
 # Herdr pane through the running Sheprd, else writes `feedback`; `capture` gets
