@@ -439,14 +439,24 @@ fn start_new(
         if let Some(brief) = &mut brief {
             brief.from = like.as_ref().map(|(agent, _)| *agent);
         }
+        // Checked before a brief is copied to any host.
+        if let Destination::Tab(Some(pane)) = &destination
+            && let Some(response) = pane_target::refuse_unknown(view, pane, cx)
+        {
+            return Started::Answered(response);
+        }
         let carry = Settings::starting(agent, like.as_ref(), asked.model.as_deref());
         let carry = carry.as_ref();
         let creator = own
             .as_deref()
             .and_then(|key| view.chats.launching_chat(key))
             .map(|pane| pane.target.endpoint.clone());
+        let mut named = None;
         let beside = match destination {
-            Destination::Tab(pane) => pane.or(own),
+            Destination::Tab(pane) => {
+                named.clone_from(&pane);
+                pane.or(own)
+            }
             Destination::Space(label, host) => {
                 let space = match spaces::ChatSpace::plan(view, caller, label, host, cx) {
                     Ok(space) => space,
@@ -487,7 +497,7 @@ fn start_new(
         view.chats.brief = brief;
         let started = if let Some(key) = beside
             .as_deref()
-            .filter(|key| key.starts_with("core:") || key.starts_with("core@"))
+            .filter(|key| crate::chat::core_pane::is_key(key))
         {
             view.start_core_chat_beside(agent, key, carry, cx)
         } else {
@@ -496,7 +506,14 @@ fn start_new(
                 None if beside.is_none() && view.kept_in_front().is_some() => {
                     view.start_kept_core_chat(agent, carry, None, false, cx)
                 }
-                None => view.start_chat_with_focus(agent, beside.as_deref(), carry, false),
+                None => {
+                    // A caller's own pane may have moved since its shell
+                    // started. Only that one falls back to the focused pane.
+                    let beside = beside
+                        .as_deref()
+                        .filter(|pane| named.is_some() || view.lists_pane(pane));
+                    view.start_chat_with_focus(agent, beside, carry, false)
+                }
             }
         };
         view.chats.creator = None;
@@ -509,6 +526,9 @@ fn start_new(
                         agent: agent.name().into(),
                     },
                 })
+            }
+            Err(error @ crate::chat::StartError::PaneMissing) => {
+                Started::Answered(pane_target::refusal(view, &error, named.as_deref(), cx))
             }
             Err(error) => Started::failed(error, kept.as_ref()),
         }
@@ -704,7 +724,9 @@ fn start_code(error: &crate::chat::StartError) -> ErrorCode {
         | StartError::Line
         | StartError::NotLocal
         | StartError::ProgramMissing => ErrorCode::Unsupported,
-        StartError::NoWorkspace | StartError::PaneClosed => ErrorCode::NotFound,
+        StartError::NoWorkspace | StartError::PaneClosed | StartError::PaneMissing => {
+            ErrorCode::NotFound
+        }
         StartError::SlotBusy | StartError::ProgramUnknown | StartError::ResumeStarting => {
             ErrorCode::Busy
         }
@@ -718,6 +740,7 @@ fn start_code(error: &crate::chat::StartError) -> ErrorCode {
 mod brief_copy;
 mod convert;
 mod inbox;
+mod pane_target;
 pub(super) mod remote;
 mod resume;
 mod roles;

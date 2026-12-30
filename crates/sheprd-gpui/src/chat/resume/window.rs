@@ -370,10 +370,12 @@ impl SheprdWindow {
         cx: &mut Context<Self>,
     ) -> Result<(), StartError> {
         self.with_resume(resume, cx, |this, cx| {
-            let core_key =
-                beside.filter(|key| key.starts_with("core:") || key.starts_with("core@"));
+            let core_key = beside.filter(|key| crate::chat::core_pane::is_key(key));
             if let Some(key) = core_key.filter(|_| !focus) {
                 this.start_core_chat_beside(agent, key, None, cx)
+            } else if beside.is_some() && !focus {
+                // The pane a request named, whatever the window shows.
+                this.start_chat_with_focus(agent, beside, None, false)
             } else if let Some(tab) = this.core_chat_group_tab(None, cx) {
                 if focus {
                     this.start_core_chat_in_tab(agent, tab, None, cx)

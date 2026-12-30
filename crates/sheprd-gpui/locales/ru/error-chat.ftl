@@ -37,6 +37,7 @@ error-chat-start-disabled = Чаты ACP отключены в настройк�
 error-chat-start-line = команда чата не может быть введена в оболочку
 error-chat-start-no-workspace = ни одно рабочее пространство не сфокусировано
 error-chat-start-pane-closed = чат, из которого он был выбран, закрыт
+error-chat-start-pane-missing = панель не найдена, поэтому чат не запущен
 error-chat-start-not-connected = Sheprd не подключён
 error-chat-start-not-local = у этой панели нет поддерживаемого маршрута чата
 error-chat-start-program-missing = sheprd-acp не найден рядом с Sheprd или в PATH

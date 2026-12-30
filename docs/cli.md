@@ -201,7 +201,7 @@ opened a network socket.
 
 | Command | What it does |
 | --- | --- |
-| `tab [list] [--workspace]` | Pages, code, reviews, Devices, and Herdr 2 terminal tabs with IDs. `--workspace` restricts the listing to the caller's workspace and host, includes the terminal backend in each JSON pane, per-pane agent/lifecycle status and `close_finished` eligibility, and with `--json` returns `{"tabs": [...], "omitted": N}` |
+| `tab [list] [--workspace]` | Pages, code, reviews, Devices, and Herdr 2 terminal tabs with IDs, and for each terminal the `--pane KEY` that `chat` commands take (text output only; `location` holds bare IDs). `--workspace` restricts the listing to the caller's workspace and host, includes the terminal backend in each JSON pane, per-pane agent/lifecycle status and `close_finished` eligibility, and with `--json` returns `{"tabs": [...], "omitted": N}` |
 | `tab close-finished [ID...] [--dry-run]` | Revalidate live core state and close only Herdr 2 terminal tabs in the caller's workspace and host whose panes are all definitively finished (`done` while running). Protects the caller's tab, preserves focus, rejects cross-workspace/cross-host IDs, and returns closed and skipped tabs with reasons (`--dry-run` previews without closing) |
 | `tab focus\|close ID` | |
 | `browser open\|reload\|feedback` | Files and web addresses open in a background tab. Use `--focus` to select it or `--beside` for a visible split. From a Herdr 2 terminal that a Sheprd on another computer shows, a page opens in the window the person used last, there or here, and `reload` reaches both (see [remote core browser](remote-core-browser.md#where-the-person-is)). See [browser tabs](../crates/sheprd-gpui/README.md#browser-tabs) |
@@ -2286,8 +2286,14 @@ even when another chat coordinated the overall task.
 `chat status --json` returns opaque pane keys, the terminal `backend`, and the optional conversation `service` (`t3_code` for T3 Code threads). Local core keys remain
 `core:TERMINAL`; remote core keys include their host scope. Pass the returned
 key unchanged to `chat new --pane`, `chat convert --pane`, or
-`chat show|hide|toggle --pane`. An explicit unknown core key is refused rather
-than targeting a Herdr 1 pane. `chat new --pane` adds a background tab in the named pane’s workspace.
+`chat show|hide|toggle --pane`. `chat new --pane` and `chat resume --pane`
+start nothing for a pane that does not exist: they exit 5 and delete the
+brief, and never use the focused workspace instead. A terminal's bare ID, such
+as the `t160` in a tab's `location`, is not a pane ID on this computer. It is
+refused with the key to use (`--pane core:t160`), or every key when several
+hosts have that ID; `tab list` prints the key as `--pane KEY`. A Herdr 1 pane
+ID is looked up on the host the window shows. From an SSH host's Herdr 2
+terminal, `chat new --pane` still takes a bare ID, always on that host. `chat new --pane` adds a background tab in the named pane’s workspace.
 Use `chat new --new-space NAME` to give the chat its own space. See
 [remote core chat acceptance](remote-core-chats.md) for platform prerequisites
 and pending runtime checks.

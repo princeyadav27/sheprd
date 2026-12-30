@@ -131,7 +131,7 @@ fn close_finished_summary_and_enriched_tab_list_format_cleanly() {
     }];
     assert_eq!(
         describe(&tabs),
-        "5\tcore_terminal\tAgent\tt2\t(workspace kept-1, panes: t2=done/running [claude], close-finished: eligible)"
+        "5\tcore_terminal\tAgent\tt2\t(workspace kept-1, --pane core@7:ssh:box:t2, panes: t2=done/running [claude], close-finished: eligible)"
     );
     let summary = CloseFinishedSummary {
         workspace: "kept-1".into(),

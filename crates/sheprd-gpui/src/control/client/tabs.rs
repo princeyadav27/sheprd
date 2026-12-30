@@ -5,6 +5,8 @@ mod machine_agent;
 
 use super::{Context, Output, unexpected};
 use crate::{
+    browser::Scope,
+    chat::core_pane::key_on,
     cli::control::{CodeCommand, FileAt, MachineCommand, OrchestratorCommand, TabCommand},
     control::{
         ErrorCode,
@@ -16,7 +18,9 @@ use crate::{
             },
         },
     },
+    core_terminals::Host,
 };
+use sheprd_backend::TerminalId;
 use std::{fmt::Write as _, path::Path};
 
 fn rejected(code: ErrorCode, message: impl Into<String>) -> crate::Error {
@@ -35,6 +39,20 @@ fn agent_status_name(status: AgentStatus) -> &'static str {
         AgentStatus::Done => "done",
         AgentStatus::Unknown => "unknown",
     }
+}
+
+/// What `--pane` takes for each terminal of `tab`: its location holds bare
+/// IDs, which other hosts' terminals may share. None for a mirror, whose
+/// terminals another tab holds.
+fn pane_keys(tab: &TabInfo) -> Vec<String> {
+    if tab.kind != TabKind::CoreTerminal || tab.mirror {
+        return Vec::new();
+    }
+    let host = Host::of(&Scope::endpoint(&tab.host));
+    let ids = tab.location.iter().flat_map(|ids| ids.split(','));
+    ids.filter_map(|id| TerminalId::new(id).ok())
+        .map(|id| key_on(&host, &id))
+        .collect()
 }
 
 /// One line per tab: its ID, kind, title, what it shows, and where.
@@ -57,6 +75,9 @@ fn describe(tabs: &[TabInfo]) -> String {
         }
         if tab.mirror {
             text.push_str(", mirror");
+        }
+        for key in pane_keys(tab) {
+            let _ = write!(text, ", --pane {key}");
         }
         if !tab.panes.is_empty() {
             text.push_str(", panes: ");
@@ -225,7 +246,7 @@ pub(super) fn close(id: u64, context: &Context) -> crate::Result<Output> {
 fn terminals(tabs: &[TabInfo], id: u64) -> Vec<String> {
     (tabs.iter())
         .filter(|tab| tab.id == id && tab.kind == TabKind::CoreTerminal)
-        .filter(|tab| crate::browser::Scope::endpoint(&tab.host).is_local())
+        .filter(|tab| Scope::endpoint(&tab.host).is_local())
         .filter_map(|tab| tab.location.as_deref())
         .flat_map(|terminals| terminals.split(',').map(str::to_owned))
         .collect()

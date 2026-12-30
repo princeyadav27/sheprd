@@ -150,6 +150,7 @@ impl Localize for StartError {
             Self::NotLocal => fl!("error-chat-start-not-local"),
             Self::NoWorkspace => fl!("error-chat-start-no-workspace"),
             Self::PaneClosed => fl!("error-chat-start-pane-closed"),
+            Self::PaneMissing => fl!("error-chat-start-pane-missing"),
             Self::ProgramMissing => fl!("error-chat-start-program-missing"),
             Self::ProgramUnknown => fl!("error-chat-start-program-unknown"),
             Self::Request(error) => error.localize(),

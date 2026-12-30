@@ -19,7 +19,7 @@ use crate::{
 use sheprd_backend::{Spawn, TerminalBackend, TerminalId, TerminalInfo};
 use sheprd_chat_protocol::{Agent, ENDPOINT_ENV, EndpointId, Settings, TOKEN};
 use std::{
-    collections::{BTreeMap, HashSet},
+    collections::{BTreeMap, BTreeSet, HashSet},
     path::Path,
 };
 
@@ -48,6 +48,11 @@ pub(crate) fn key_on(host: &crate::core_terminals::Host, terminal: &TerminalId) 
 /// The herdr-core terminal a [`key`] names, if it is one.
 pub(crate) fn terminal_of(key: &str) -> Option<TerminalId> {
     TerminalId::new(key.strip_prefix("core:")?).ok()
+}
+
+/// Whether `pane` is written as a [`key_on`] key, not as a Herdr pane ID.
+pub(crate) fn is_key(pane: &str) -> bool {
+    pane.starts_with("core:") || pane.starts_with("core@")
 }
 
 /// Parses a host-scoped key built by [`key_on`] into its host and terminal.
@@ -312,6 +317,34 @@ impl SheprdWindow {
         .map(|_| ())
     }
 
+    /// The keys of the terminals whose bare ID is `id`, on every host with a
+    /// tab open: what a request that named one without its host may have meant.
+    pub(crate) fn core_keys_named(&self, id: &str, cx: &gpui::App) -> BTreeSet<String> {
+        let Ok(id) = TerminalId::new(id) else {
+            return BTreeSet::new();
+        };
+        let fallback = self.core_terminals.fallback_terminal();
+        let fallback = fallback.filter(|own| **own == id).map(|_| key(&id));
+        let shown = self
+            .core_terminals
+            .routed_chat_terminals()
+            .filter(|(_, info)| info.id == id)
+            .map(|(host, _)| key_on(host, &id));
+        let store = cx.try_global::<crate::browser::Store>();
+        let saved = store.into_iter().flat_map(|store| store.tabs());
+        let saved = saved.filter_map(|tab| match &tab.location {
+            Some(crate::browser::Location::CoreTerminal {
+                panes,
+                observe: false,
+                ..
+            }) if panes.contains(&id) => {
+                Some(key_on(&crate::core_terminals::Host::of(&tab.scope), &id))
+            }
+            _ => None,
+        });
+        fallback.into_iter().chain(shown).chain(saved).collect()
+    }
+
     /// Explicit CLI pane keys resolve against the owning core, including
     /// ordinary terminal panes; an unknown key never falls through to Herdr 1.
     pub(crate) fn start_core_chat_beside(
@@ -395,7 +428,7 @@ impl SheprdWindow {
             })
         });
         let Some((scope, workspace, host, terminal, kept_cwd)) = found else {
-            return Err(super::StartError::NoWorkspace);
+            return Err(super::StartError::PaneMissing);
         };
         if terminal.as_str().contains('/') {
             return Err(super::StartError::NotLocal);

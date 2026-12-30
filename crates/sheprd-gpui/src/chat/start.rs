@@ -84,6 +84,9 @@ pub enum Error {
     NoWorkspace,
     #[error("the chat it was picked in has closed")]
     PaneClosed,
+    /// A pane was named, and is never swapped for the focused one.
+    #[error("that pane was not found, so no chat was started")]
+    PaneMissing,
     #[error("sheprd-acp was not found beside Sheprd or on PATH")]
     ProgramMissing,
     #[error("Sheprd is still looking for sheprd-acp")]
@@ -523,9 +526,16 @@ impl SheprdWindow {
         self.chats.starting.is_some()
     }
 
+    /// Whether the shown host's Herdr lists the pane `id`.
+    pub(crate) fn lists_pane(&self, id: &str) -> bool {
+        let snapshot = self.live.snapshot.as_deref();
+        snapshot.is_some_and(|snapshot| snapshot.panes.iter().any(|pane| pane.pane_id == id))
+    }
+
     /// Opens a tab running a chat with `agent` in the workspace of `beside`,
-    /// else of the focused pane, in that pane's folder, with the settings
-    /// `carry` copies from another chat.
+    /// or of the focused pane when that is `None`, in that pane's folder, with
+    /// the settings `carry` copies from another chat. A `beside` that is gone
+    /// is refused.
     pub(crate) fn start_chat(
         &mut self,
         agent: Agent,
@@ -609,9 +619,13 @@ impl SheprdWindow {
                 Some(tab),
             ),
             TabLocation::Beside(beside) => {
-                let pane = beside
-                    .or(snapshot.focused_pane_id.as_deref())
-                    .and_then(|id| snapshot.panes.iter().find(|pane| pane.pane_id == id));
+                let find = |id: &str| snapshot.panes.iter().find(|pane| pane.pane_id == id);
+                // Only a start that names no pane may use the focused
+                // workspace: a brief must not reach another project's.
+                let pane = match beside {
+                    Some(id) => Some(find(id).ok_or(Error::PaneMissing)?),
+                    None => snapshot.focused_pane_id.as_deref().and_then(find),
+                };
                 let workspace = pane
                     .map(|pane| pane.workspace_id.as_str())
                     .or(snapshot.focused_workspace_id.as_deref())

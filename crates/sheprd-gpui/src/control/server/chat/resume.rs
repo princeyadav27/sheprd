@@ -3,7 +3,7 @@
 //! worktrees and the traces index is read off the UI thread, so every
 //! answer is parked until that read is done.
 
-use super::{Watches, callers_pane, in_window, socket, start_code};
+use super::{Watches, callers_pane, in_window, pane_target, socket};
 use crate::{
     chat::resume::{Resumable, Resume, Running, Scope, lookup, traces_pool},
     control::protocol::{
@@ -38,7 +38,8 @@ pub(super) fn serve(
     watches: &mut Watches,
     cx: &mut App,
 ) {
-    let pane = asked.pane.or_else(|| callers_pane(&caller));
+    let named = asked.pane;
+    let pane = named.clone().or_else(|| callers_pane(&caller));
     let scope = match (asked.session, asked.all, asked.cwd) {
         (Some(session), _, _) => Scope::Named(session),
         (None, true, _) => Scope::All,
@@ -87,7 +88,9 @@ pub(super) fn serve(
                 }
             };
             Some(match &scope {
-                Scope::Named(session) => continue_session(&caller, session, rows, pane.clone(), cx),
+                Scope::Named(session) => {
+                    continue_session(&caller, session, rows, named.clone(), cx)
+                }
                 Scope::Project(_) | Scope::All => list(&caller, rows, cx),
             })
         },
@@ -135,12 +138,13 @@ fn list(caller: &Caller, rows: Vec<Resumable>, cx: &mut App) -> Response {
 }
 
 /// Starts nothing for a session a chat in any window already runs; else
-/// continues it in a new background tab beside `pane`.
-fn continue_session(
+/// continues it in a new background tab beside the pane `named`, else the
+/// caller's own.
+pub(super) fn continue_session(
     caller: &Caller,
     session: &str,
     rows: Vec<Resumable>,
-    pane: Option<String>,
+    named: Option<String>,
     cx: &mut App,
 ) -> Response {
     in_window(caller, cx, |view, window, cx| {
@@ -163,18 +167,27 @@ fn continue_session(
                 reply: Reply::AlreadyOpen { agent, pane_id },
             };
         }
+        if let Some(response) = named
+            .as_deref()
+            .and_then(|pane| pane_target::refuse_unknown(view, pane, cx))
+        {
+            return response;
+        }
+        let beside = named
+            .clone()
+            .or_else(|| callers_pane(caller).filter(|own| pane_target::known(view, own)));
         let resume = Resume {
             session: row.session,
             cwd: PathBuf::from(row.cwd),
         };
-        match view.start_resumed_chat(row.agent, pane.as_deref(), resume, false, cx) {
+        match view.start_resumed_chat(row.agent, beside.as_deref(), resume, false, cx) {
             Ok(()) => {
                 cx.notify();
                 Response::Chat {
                     reply: Reply::Started { agent },
                 }
             }
-            Err(error) => Response::error(start_code(&error), error.to_string()),
+            Err(error) => pane_target::refusal(view, &error, named.as_deref(), cx),
         }
     })
 }

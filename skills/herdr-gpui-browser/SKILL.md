@@ -533,7 +533,10 @@ they ask for another. Choose the command by where the chat should run.
   A Herdr 2 or tmux caller keeps its backend. Other callers use configured
   tmux or Herdr 2.
 - **Existing space**. Use `sheprd chat new` for another tab here, or
-  `sheprd chat new --pane ID` to add one in that pane’s workspace.
+  `sheprd chat new --pane ID` to add one in that pane’s workspace. ID is a
+  `pane_id` from `sheprd chat --json` or the `--pane KEY` that `sheprd tab list`
+  prints, such as `core:t160`, never the bare `t160`. An unknown pane exits 5
+  and starts nothing.
   From a Sheprd chat, omit the agent to inherit your agent, model, thinking,
   and permission mode.
 - **Handing a task to `chat new`**. Add `--prompt-file PATH` to the same command

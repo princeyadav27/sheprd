@@ -65,6 +65,7 @@ fn every_chat_start_variant_has_a_message() {
         StartError::NotLocal,
         StartError::Line,
         StartError::NoWorkspace,
+        StartError::PaneMissing,
         StartError::ProgramMissing,
         StartError::ProgramUnknown,
         StartError::Request(Arc::new(crate::Error::NoTab)),

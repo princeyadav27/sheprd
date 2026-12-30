@@ -7,6 +7,7 @@ mod core_routing;
 mod favorite;
 mod like;
 mod new_space;
+mod pane_target;
 mod roles;
 mod switch;
 mod unread;
