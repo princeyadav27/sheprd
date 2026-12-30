@@ -349,6 +349,13 @@ pub(in crate::sidebar) fn overdue_pill_width(text: &str, font: &FontConfig) -> f
     (glyph_width(font) * visible_chars(text) as f32).ceil() + OVERDUE_PILL_CHROME
 }
 
+/// Height of the inline overdue pill, kept inside `line_height(font)` even at
+/// the smallest sidebar font sizes (8–10px).
+pub(in crate::sidebar) fn overdue_pill_height(font: &FontConfig) -> f32 {
+    let line = line_height(font);
+    (line - 2.).max(line.min(8.))
+}
+
 /// Compact red-tinted time pill for a workspace whose active turn has run past
 /// the long-running alert threshold.
 pub(in crate::sidebar) fn overdue_pill(
@@ -358,6 +365,8 @@ pub(in crate::sidebar) fn overdue_pill(
     theme: &Theme,
 ) -> Div {
     let red = theme.ink(theme.palette[1]);
+    let height = overdue_pill_height(font);
+    let text_size = (font.size * 0.85).round().clamp(6., (height - 2.).max(6.));
     div()
         .debug_selector(|| format!("overdue-{key}"))
         .flex_none()
@@ -365,12 +374,12 @@ pub(in crate::sidebar) fn overdue_pill(
         .items_center()
         .justify_center()
         .px(px(5.))
-        .h(px((line_height(font) - 2.).max(14.)))
+        .h(px(height))
         .rounded_full()
         .bg(rgb(red).opacity(0.12))
         .border_1()
         .border_color(rgb(red).opacity(0.30))
-        .text_size(px((font.size * 0.85).round().max(9.)))
+        .text_size(px(text_size))
         .font_weight(FontWeight::SEMIBOLD)
         .text_color(rgb(red))
         .child(label_text(text))

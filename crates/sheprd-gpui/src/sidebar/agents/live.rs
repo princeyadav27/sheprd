@@ -460,17 +460,8 @@ impl SheprdWindow {
         };
         let host = Host::of(&crate::browser::scope(endpoint));
         let now = now_ms();
-        let slots = [
-            (Keeper::Herdr1, &mut sessions.herdr_1),
-            (Keeper::App, &mut sessions.core),
-        ];
-        let marks = &mut sessions.marks;
-        let overdue = &mut sessions.overdue;
-        for (keeper, slot) in slots {
-            let Some(session) = slot else {
-                continue;
-            };
-            let readings: Vec<Reading> = session
+        let read = |keeper: Keeper, session: &sheprd_session::Session| -> Vec<Reading> {
+            session
                 .agents
                 .iter()
                 .map(|agent| {
@@ -490,14 +481,60 @@ impl SheprdWindow {
                         rest(keeper == Keeper::Herdr1, agent.focused),
                     )
                 })
-                .collect();
-            let as_told = session
+                .collect()
+        };
+        let herdr_readings = sessions
+            .herdr_1
+            .as_deref()
+            .map(|session| read(Keeper::Herdr1, session));
+        let core_readings = sessions
+            .core
+            .as_deref()
+            .map(|session| read(Keeper::App, session));
+        let marks = &mut sessions.marks;
+        let overdue = &mut sessions.overdue;
+        if let (Some(herdr_1), Some(readings)) = (&mut sessions.herdr_1, &herdr_readings) {
+            // A Herdr 2 tab opened in a Herdr 1 workspace keeps its agent in
+            // `core` while the workspace itself lives in `herdr_1`.
+            let extra: Vec<(&sheprd_session::Agent, Reading)> = sessions
+                .core
+                .as_deref()
+                .zip(core_readings.as_deref())
+                .map(|(core, core_readings)| {
+                    core.agents
+                        .iter()
+                        .zip(core_readings.iter().copied())
+                        .collect()
+                })
+                .unwrap_or_default();
+            let as_told = herdr_1
                 .agents
                 .iter()
-                .zip(&readings)
+                .zip(readings)
+                .all(|(agent, reading)| *reading == Reading::reported(agent.status))
+                && extra.iter().all(|(agent, reading)| {
+                    *reading == Reading::reported(agent.status)
+                        || herdr_1.workspace(&agent.workspace).is_none()
+                });
+            if !as_told {
+                show(
+                    Arc::make_mut(herdr_1),
+                    readings,
+                    &extra,
+                    now,
+                    marks,
+                    overdue,
+                );
+            }
+        }
+        if let (Some(core), Some(readings)) = (&mut sessions.core, &core_readings) {
+            let as_told = core
+                .agents
+                .iter()
+                .zip(readings)
                 .all(|(agent, reading)| *reading == Reading::reported(agent.status));
             if !as_told {
-                show(Arc::make_mut(session), &readings, now, marks, overdue);
+                show(Arc::make_mut(core), readings, &[], now, marks, overdue);
             }
         }
         sessions
@@ -558,10 +595,13 @@ pub(crate) fn now_ms() -> u64 {
 
 /// Puts the `readings` of `session`'s agents, in their order, on the agents,
 /// their tabs, and their workspaces, whose marks go to `marks` by id and
-/// long-running durations to `overdue`.
+/// long-running durations to `overdue`. `extra` carries agents kept by another
+/// keeper (such as herdr-core tabs opened in a Herdr 1 workspace) so workspace
+/// status, marks, and overdue durations include them too.
 fn show(
     session: &mut sheprd_session::Session,
     readings: &[Reading],
+    extra: &[(&sheprd_session::Agent, Reading)],
     now_ms: u64,
     marks: &mut HashMap<String, ChatMark>,
     overdue: &mut HashMap<String, String>,
@@ -571,7 +611,8 @@ fn show(
         let inside = || {
             agents
                 .iter()
-                .zip(readings)
+                .zip(readings.iter().copied())
+                .chain(extra.iter().copied())
                 .filter(|(agent, _)| agent.workspace == workspace.id)
         };
         let status = rollup(

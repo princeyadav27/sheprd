@@ -287,6 +287,7 @@ fn a_turn_past_twenty_minutes_marks_rows_tabs_and_workspaces_as_long_running() {
     show(
         &mut session,
         &[shorter, older],
+        &[],
         now,
         &mut marks,
         &mut overdue,
@@ -297,4 +298,38 @@ fn a_turn_past_twenty_minutes_marks_rows_tabs_and_workspaces_as_long_running() {
         .unwrap()
         .replace(['\u{2068}', '\u{2069}'], "");
     assert_eq!(label, "3h 56m");
+
+    // A herdr-core agent running in a Herdr 1 workspace surfaces its overdue
+    // mark and duration on the Herdr 1 workspace via `extra`.
+    let mut herdr_only =
+        crate::session_model::of_snapshot(&crate::sidebar::layout_tests::snapshot(1));
+    let h1_id = herdr_only.workspaces[0].id.clone();
+    herdr_only.workspaces[0].status = AgentStatus::Idle;
+    herdr_only.agents.clear();
+    let core_agent = sheprd_session::Agent {
+        focused: false,
+        identity: None,
+        name: "claude".into(),
+        pane: "t1".into(),
+        status: AgentStatus::Idle,
+        tab: "1".into(),
+        workspace: h1_id.clone(),
+    };
+    let mut core_marks = HashMap::new();
+    let mut core_overdue = HashMap::new();
+    show(
+        &mut herdr_only,
+        &[],
+        &[(&core_agent, older)],
+        now,
+        &mut core_marks,
+        &mut core_overdue,
+    );
+    assert_eq!(herdr_only.workspaces[0].status, AgentStatus::Working);
+    assert_eq!(core_marks.get(&h1_id), Some(&ChatMark::LongRunning));
+    let core_label = core_overdue
+        .get(&h1_id)
+        .unwrap()
+        .replace(['\u{2068}', '\u{2069}'], "");
+    assert_eq!(core_label, "3h 56m");
 }
