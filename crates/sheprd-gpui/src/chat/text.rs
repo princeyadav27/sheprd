@@ -6,6 +6,15 @@ use crate::i18n::fl;
 use chrono::{DateTime, Local};
 use sheprd_chat_protocol::{TurnEnd, TurnSummary, display};
 
+/// How long a running turn may go before the chat timer and sidebar warn in red.
+pub(crate) const LONG_TURN_MS: u64 = 20 * 60_000;
+
+/// Whether a turn that has run for `elapsed_ms` has crossed the long-turn alert
+/// threshold (strictly over 20 minutes).
+pub(crate) fn is_long_turn(elapsed_ms: u64) -> bool {
+    elapsed_ms > LONG_TURN_MS
+}
+
 /// `950ms`, `12s`, `3m 4s`, or `1h 2m`.
 pub(crate) fn duration(ms: u64) -> String {
     let seconds = ms / 1000;

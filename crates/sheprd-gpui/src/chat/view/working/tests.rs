@@ -396,3 +396,23 @@ fn a_wait_below_the_first_line_is_read_from_the_whole_command() {
         "sleep 60"
     );
 }
+
+#[core::prelude::v1::test]
+fn a_turn_past_twenty_minutes_is_marked_long_running() {
+    let mut transcript = working(Vec::new());
+    transcript.turn = Some(Turn {
+        started_ms: 10_000,
+        automated: false,
+        answered: false,
+    });
+    let at_limit = Working::of(&transcript, 10_000 + crate::chat::LONG_TURN_MS).unwrap();
+    assert!(!at_limit.long_running);
+
+    let past_limit = Working::of(&transcript, 10_000 + crate::chat::LONG_TURN_MS + 1_000).unwrap();
+    assert!(past_limit.long_running);
+
+    let hours = Working::of(&transcript, 10_000 + (3 * 60 + 56) * 60_000).unwrap();
+    assert!(hours.long_running);
+    let elapsed = hours.elapsed.unwrap().replace(['\u{2068}', '\u{2069}'], "");
+    assert_eq!(elapsed, "3h 56m");
+}

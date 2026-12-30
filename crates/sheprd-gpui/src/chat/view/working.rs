@@ -91,6 +91,8 @@ pub(super) struct Working {
     pub(super) doing: String,
     /// How long the turn has run, once it is a second or more.
     pub(super) elapsed: Option<String>,
+    /// Whether the turn has run past the long-running alert threshold.
+    pub(super) long_running: bool,
     /// How many other steps run beside the one `doing` names. A sub-agent
     /// is not one of them: the running row counts those.
     pub(super) more: usize,
@@ -212,11 +214,13 @@ impl Working {
                 _ => (Phase::Thinking, fl!("chat-working-thinking")),
             }
         };
+        let turn_elapsed_ms = transcript
+            .turn
+            .map(|turn| now_ms.saturating_sub(turn.started_ms));
         Some(Self {
             doing,
-            elapsed: transcript
-                .turn
-                .and_then(|turn| since(turn.started_ms, now_ms)),
+            elapsed: turn_elapsed_ms.and_then(|ms| since(0, ms)),
+            long_running: turn_elapsed_ms.is_some_and(crate::chat::is_long_turn),
             more: running
                 .iter()
                 .filter(|tool| tool.kind != ToolKind::Subagent)
@@ -482,11 +486,39 @@ pub(super) fn row(working: Option<&Working>, look: &Look<'_>) -> Div {
                         .text_color(rgb(theme.muted)),
                 )
                 .children(working.elapsed.clone().map(|elapsed| {
-                    div()
-                        .flex_none()
-                        .ml_auto()
-                        .text_color(rgb(theme.muted))
-                        .child(elapsed)
+                    if working.long_running {
+                        let red = Hues::of(theme).red;
+                        div()
+                            .debug_selector(|| "chat-working-long-running".into())
+                            .flex_none()
+                            .ml_auto()
+                            .flex()
+                            .items_center()
+                            .gap(px(4.))
+                            .px(px(6.))
+                            .py(px(1.))
+                            .rounded_full()
+                            .bg(rgb(red).opacity(0.12))
+                            .border_1()
+                            .border_color(rgb(red).opacity(0.32))
+                            .text_size(px((small - 0.5).max(10.)))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(rgb(red))
+                            .child(
+                                svg()
+                                    .flex_none()
+                                    .path("icons/status-long-running.svg")
+                                    .size(px((small - 1.).max(10.)))
+                                    .text_color(rgb(red)),
+                            )
+                            .child(elapsed)
+                    } else {
+                        div()
+                            .flex_none()
+                            .ml_auto()
+                            .text_color(rgb(theme.muted))
+                            .child(elapsed)
+                    }
                 })),
         })
 }

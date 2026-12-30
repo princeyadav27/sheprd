@@ -137,9 +137,20 @@ impl Reading {
         }
     }
 
+    /// How long this agent's active turn has run once it passes the long-turn
+    /// alert threshold, in milliseconds.
+    pub(crate) fn long_running_ms(self, now_ms: u64) -> Option<u64> {
+        let said = self.said?;
+        if !matches!(said.standing, Standing::Working) {
+            return None;
+        }
+        let elapsed = now_ms.saturating_sub(said.started_ms?);
+        crate::chat::is_long_turn(elapsed).then_some(elapsed)
+    }
+
     /// The mark to draw for `shown`, one of this reading's statuses, when
     /// the status's own would say less.
-    fn mark_for(self, shown: AgentStatus) -> Option<ChatMark> {
+    fn mark_for(self, shown: AgentStatus, now_ms: u64) -> Option<ChatMark> {
         match self.said.map(|said| said.standing) {
             Some(Standing::Failed) => Some(ChatMark::Failed),
             Some(Standing::Starting)
@@ -147,13 +158,22 @@ impl Reading {
             {
                 Some(ChatMark::Starting)
             }
-            _ => (shown == AgentStatus::Working && self.turn != AgentStatus::Working)
-                .then_some(ChatMark::Background),
+            _ if shown == AgentStatus::Working && self.turn != AgentStatus::Working => {
+                Some(ChatMark::Background)
+            }
+            _ if shown == AgentStatus::Working && self.long_running_ms(now_ms).is_some() => {
+                Some(ChatMark::LongRunning)
+            }
+            _ => None,
         }
     }
 
     pub(crate) fn row_mark(self) -> Option<ChatMark> {
-        self.mark_for(self.row())
+        self.row_mark_at(now_ms())
+    }
+
+    pub(crate) fn row_mark_at(self, now_ms: u64) -> Option<ChatMark> {
+        self.mark_for(self.row(), now_ms)
     }
 
     /// What the agent's row says at its end, at `now_ms`: none without a
@@ -267,29 +287,37 @@ fn rollup(
 fn tab_status(
     reported: AgentStatus,
     agents: impl Iterator<Item = (AgentStatus, Reading)> + Clone,
+    now_ms: u64,
 ) -> (AgentStatus, Option<ChatMark>) {
     let status = rollup(
         reported,
         agents.clone().map(|(told, reading)| (told, reading.tab())),
     );
-    let marks = agents.map(|(_, reading)| (reading.tab(), reading.mark_for(reading.tab())));
+    let marks = agents.map(|(_, reading)| (reading.tab(), reading.mark_for(reading.tab(), now_ms)));
     (status, shared_mark(status, marks))
 }
 
 /// The mark of a tab or workspace showing `status`, from how each of its
-/// agents shows there: an agent's own when every agent in that status draws
-/// it, so a failed chat never hides a question, nor a shell left running an
-/// agent at work.
+/// agents shows there: an overdue working turn alerts even beside a fresh one,
+/// while other marks apply only when every agent in that status draws them so
+/// a failed chat never hides a question, nor a shell left running an agent at
+/// work.
 fn shared_mark(
     status: AgentStatus,
     agents: impl IntoIterator<Item = (AgentStatus, Option<ChatMark>)>,
 ) -> Option<ChatMark> {
-    let mut marks = agents
-        .into_iter()
-        .filter(|(shown, _)| *shown == status)
-        .map(|(_, mark)| mark);
-    let first = marks.next()??;
-    marks.all(|mark| mark == Some(first)).then_some(first)
+    let mut first = None;
+    let mut all_same = true;
+    for (_, mark) in agents.into_iter().filter(|(shown, _)| *shown == status) {
+        if status == AgentStatus::Working && mark == Some(ChatMark::LongRunning) {
+            return Some(ChatMark::LongRunning);
+        }
+        match first {
+            None => first = Some(mark),
+            Some(prev) => all_same &= prev == mark,
+        }
+    }
+    all_same.then_some(first??)
 }
 
 impl SheprdWindow {
@@ -354,7 +382,7 @@ impl SheprdWindow {
                 let reading = self.herdr_reading(self.selected_endpoint, agent);
                 (agent.agent_status, reading)
             });
-        tab_status(tab.agent_status, agents)
+        tab_status(tab.agent_status, agents, now_ms())
     }
 
     /// The status a tab of `host`'s herdr-core shows, whose core reports
@@ -369,7 +397,7 @@ impl SheprdWindow {
             .iter()
             .filter_map(|terminal| self.core_terminals.reported(host, terminal))
             .map(|info| (info.agent, self.core_reading(host, info)));
-        tab_status(reported, agents)
+        tab_status(reported, agents, now_ms())
     }
 
     /// [`Self::sessions`] as the window shows them: for looks only, as what
@@ -384,11 +412,13 @@ impl SheprdWindow {
             return sessions;
         };
         let host = Host::of(&crate::browser::scope(endpoint));
+        let now = now_ms();
         let slots = [
             (Keeper::Herdr1, &mut sessions.herdr_1),
             (Keeper::App, &mut sessions.core),
         ];
         let marks = &mut sessions.marks;
+        let overdue = &mut sessions.overdue;
         for (keeper, slot) in slots {
             let Some(session) = slot else {
                 continue;
@@ -420,7 +450,7 @@ impl SheprdWindow {
                 .zip(&readings)
                 .all(|(agent, reading)| *reading == Reading::reported(agent.status));
             if !as_told {
-                show(Arc::make_mut(session), &readings, marks);
+                show(Arc::make_mut(session), &readings, now, marks, overdue);
             }
         }
         sessions
@@ -439,10 +469,14 @@ impl SheprdWindow {
                 let transcript = chat.session.transcript();
                 let said = Said::of(transcript);
                 let minutes = |then: Option<u64>| then.map(|at| now_ms.saturating_sub(at) / 60_000);
+                let long_running = said.standing == Standing::Working
+                    && said
+                        .started_ms
+                        .is_some_and(|at| crate::chat::is_long_turn(now_ms.saturating_sub(at)));
                 let mut hasher = DefaultHasher::new();
                 (
                     &chat.target.pane_id,
-                    (said.standing, said.question),
+                    (said.standing, said.question, long_running),
                     minutes(said.started_ms),
                     // After an hour the word counts hours, then days.
                     minutes(said.ended_ms).map(|minutes| match minutes {
@@ -470,11 +504,14 @@ pub(crate) fn now_ms() -> u64 {
 }
 
 /// Puts the `readings` of `session`'s agents, in their order, on the agents,
-/// their tabs, and their workspaces, whose marks go to `marks` by id.
+/// their tabs, and their workspaces, whose marks go to `marks` by id and
+/// long-running durations to `overdue`.
 fn show(
     session: &mut sheprd_session::Session,
     readings: &[Reading],
+    now_ms: u64,
     marks: &mut HashMap<String, ChatMark>,
+    overdue: &mut HashMap<String, String>,
 ) {
     let agents = &session.agents;
     for workspace in &mut session.workspaces {
@@ -499,11 +536,20 @@ fn show(
             status,
             inside().map(|(_, reading)| {
                 let shown = reading.workspace();
-                (shown, reading.mark_for(shown))
+                (shown, reading.mark_for(shown, now_ms))
             }),
         );
         if let Some(mark) = mark {
             marks.insert(workspace.id.clone(), mark);
+        }
+        if status == AgentStatus::Working {
+            let longest = inside()
+                .filter(|(_, reading)| reading.workspace() == AgentStatus::Working)
+                .filter_map(|(_, reading)| reading.long_running_ms(now_ms))
+                .max();
+            if let Some(ms) = longest {
+                overdue.insert(workspace.id.clone(), running_for(ms));
+            }
         }
         workspace.status = status;
     }

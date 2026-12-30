@@ -173,7 +173,8 @@ fn a_row_says_in_a_word_what_its_mark_cannot() {
 
 #[test]
 fn a_mark_tells_a_failure_and_background_work_apart() {
-    let mark = |reading: Reading| reading.row_mark();
+    let fresh_now = 1_000_000 + 60_000;
+    let mark = |reading: Reading| reading.row_mark_at(fresh_now);
     assert_eq!(mark(saying(Standing::Failed, 0)), Some(ChatMark::Failed));
     assert_eq!(
         mark(saying(Standing::Starting, 0)),
@@ -192,10 +193,12 @@ fn a_mark_tells_a_failure_and_background_work_apart() {
 
 #[test]
 fn a_tab_draws_a_mark_only_when_it_speaks_for_every_agent_in_that_state() {
+    let fresh_now = 1_000_000 + 60_000;
     let tab = |agents: &[Reading]| {
         tab_status(
             AgentStatus::Idle,
             agents.iter().map(|reading| (AgentStatus::Idle, *reading)),
+            fresh_now,
         )
     };
     let failed = saying(Standing::Failed, 0);
@@ -232,4 +235,66 @@ fn a_tab_draws_a_mark_only_when_it_speaks_for_every_agent_in_that_state() {
         (AgentStatus::Working, None),
         "an agent at work still spins"
     );
+}
+
+#[test]
+fn a_turn_past_twenty_minutes_marks_rows_tabs_and_workspaces_as_long_running() {
+    let started = 1_000_000;
+    let working = saying(Standing::Working, 0);
+    assert_eq!(
+        working.row_mark_at(started + crate::chat::LONG_TURN_MS),
+        None
+    );
+    let overdue_now = started + crate::chat::LONG_TURN_MS + 1_000;
+    assert_eq!(
+        working.row_mark_at(overdue_now),
+        Some(ChatMark::LongRunning)
+    );
+
+    // An overdue working agent surfaces even beside a freshly started one.
+    let mut fresh = saying(Standing::Working, 0);
+    fresh.said.as_mut().unwrap().started_ms = Some(overdue_now - 60_000);
+    assert_eq!(
+        tab_status(
+            AgentStatus::Idle,
+            [(AgentStatus::Idle, fresh), (AgentStatus::Idle, working)].into_iter(),
+            overdue_now,
+        ),
+        (AgentStatus::Working, Some(ChatMark::LongRunning))
+    );
+
+    // Workspace rollup picks the longest overdue duration for the inline pill.
+    let mut older = saying(Standing::Working, 0);
+    let now = started + (3 * 60 + 56) * 60_000;
+    older.said.as_mut().unwrap().started_ms = Some(started);
+    let mut shorter = saying(Standing::Working, 0);
+    shorter.said.as_mut().unwrap().started_ms = Some(now - 25 * 60_000);
+    let mut session = crate::session_model::of_snapshot(&crate::sidebar::layout_tests::snapshot(1));
+    let ws_id = session.workspaces[0].id.clone();
+    session.workspaces[0].status = AgentStatus::Idle;
+    let agent = |pane: &str| sheprd_session::Agent {
+        focused: false,
+        identity: None,
+        name: "claude".into(),
+        pane: pane.into(),
+        status: AgentStatus::Idle,
+        tab: "1".into(),
+        workspace: ws_id.clone(),
+    };
+    session.agents = vec![agent("p1"), agent("p2")];
+    let mut marks = HashMap::new();
+    let mut overdue = HashMap::new();
+    show(
+        &mut session,
+        &[shorter, older],
+        now,
+        &mut marks,
+        &mut overdue,
+    );
+    assert_eq!(marks.get(&ws_id), Some(&ChatMark::LongRunning));
+    let label = overdue
+        .get(&ws_id)
+        .unwrap()
+        .replace(['\u{2068}', '\u{2069}'], "");
+    assert_eq!(label, "3h 56m");
 }
