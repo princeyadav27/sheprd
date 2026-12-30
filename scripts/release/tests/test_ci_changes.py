@@ -64,7 +64,8 @@ class CiChanges(GitFixture):
                      "assets/icon.png", "assets/icons/sheprd-icon-clean.png",
                      ".cargo/config.toml", "rust-toolchain.toml",
                      "scripts/install-linux-deps.sh",
-                     ".github/workflows/ci.yml"):
+                     ".github/workflows/ci.yml",
+                     ".github/actions/windows-build-env/action.yml"):
             self.base = self.git("rev-parse", "HEAD").strip()
             self.commit_path(path)
             self.assertEqual(self.detect(), "code=true", path)
@@ -152,10 +153,20 @@ class WindowsPackageChanges(GitFixture):
                      "site/install.ps1",
                      "crates/sheprd-launcher/src/main.rs", "crates/sheprd-gpui/windows_resource.rs",
                      "assets/icons/Sheprd.ico", "assets/icons/windows/wizard-128.png",
-                     ".github/workflows/ci.yml"):
+                     ".github/workflows/ci.yml",
+                     ".github/actions/windows-build-env/action.yml"):
             self.base = self.git("rev-parse", "HEAD").strip()
             self.commit_path(path)
             self.assertEqual(self.outputs()["windows_package"], "true", path)
+
+    def test_windows_build_env_action_runs_all_windows_jobs_on_prs(self):
+        self.base = self.git("rev-parse", "HEAD").strip()
+        self.commit_path(".github/actions/windows-build-env/action.yml")
+        outputs = self.outputs()
+        self.assertEqual(
+            (outputs["code"], outputs["windows_native"], outputs["windows_package"]),
+            ("true", "true", "true"),
+        )
 
     def test_other_changes_skip_the_installer_check(self):
         for path in ("crates/sheprd-gpui/src/app.rs", "Cargo.lock", "README.md",

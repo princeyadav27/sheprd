@@ -430,9 +430,18 @@ class CiPolicy(unittest.TestCase):
                                        release.split("\njobs:\n", 1)[1], re.M))
         self.assertIn(step, release_jobs["windows"])
         action = (ROOT / ".github/actions/windows-build-env/action.yml").read_text()
+        self.assertIn("if: runner.environment == 'github-hosted'\n", action)
         self.assertIn("Add-MpPreference -ExclusionPath", action)
-        # Keep real-time monitoring active outside the excluded build paths.
+        # Keep real-time monitoring active outside the excluded build paths,
+        # avoid bare process-name exclusions and $env:TEMP, and never resolve
+        # lld-link.exe from PATH.
         self.assertNotIn("DisableRealtimeMonitoring", action)
+        self.assertNotIn("ExclusionProcess", action)
+        self.assertNotIn("$env:TEMP", action)
+        self.assertNotIn("Get-Command", action)
+        self.assertIn("Test-Path -LiteralPath $_ -PathType Leaf", action)
+        self.assertIn("RUNNER_ARCH: ${{ runner.arch }}", action)
+        self.assertIn("PROCESSOR_ARCHITEW6432", action)
         self.assertIn("CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER", action)
         self.assertIn("CARGO_TARGET_AARCH64_PC_WINDOWS_MSVC_LINKER", action)
         self.assertIn("lld-link.exe", action)

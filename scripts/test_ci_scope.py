@@ -119,7 +119,8 @@ class CiScopeTest(unittest.TestCase):
 
     def test_platform_paths_run_everything(self):
         for path in ("crates/sheprd-gpui/src/avatars/cache/windows.rs", "crates/sheprd-gpui/windows.manifest",
-                     ".github/workflows/ci.yml", "scripts/ci-scope.py", "scripts/ci-changes.sh",
+                     ".github/workflows/ci.yml", ".github/actions/windows-build-env/action.yml",
+                     "scripts/ci-scope.py", "scripts/ci-changes.sh",
                      "scripts/set-display-resolution.ps1", "crates/client/src/win32_console.rs"):
             with self.subTest(path=path):
                 self.assert_full(self.plan([path]))

@@ -1,23 +1,34 @@
 name: Windows build environment
 description: >-
-  Exclude build directories from Windows Defender real-time scanning and select
-  LLVM's lld-link linker when available to speed up Windows Rust builds and tests.
+  Exclude build directories from Windows Defender real-time scanning on
+  GitHub-hosted runners and select LLVM's lld-link linker from fixed system
+  paths when available to speed up Windows Rust builds and tests.
 
 runs:
   using: composite
   steps:
     - name: Exclude build paths from Windows Defender
+      if: runner.environment == 'github-hosted'
       shell: powershell
       run: |
         $ErrorActionPreference = 'Continue'
         $cargoHome = if ($env:CARGO_HOME) { $env:CARGO_HOME } else { Join-Path $env:USERPROFILE '.cargo' }
         $rustupHome = if ($env:RUSTUP_HOME) { $env:RUSTUP_HOME } else { Join-Path $env:USERPROFILE '.rustup' }
+        $targetDir = if ($env:CARGO_TARGET_DIR) {
+          $env:CARGO_TARGET_DIR
+        } elseif ($env:GITHUB_WORKSPACE) {
+          Join-Path $env:GITHUB_WORKSPACE 'target'
+        } else {
+          $null
+        }
+        # Exclude compiler/toolchain directories rather than the user temp
+        # directory or bare process names so dist/ artifacts and installer smoke
+        # installs remain subject to real-time scanning.
         $paths = @(
-          $env:GITHUB_WORKSPACE,
+          $targetDir,
           $cargoHome,
           $rustupHome,
-          $env:RUNNER_TEMP,
-          $env:TEMP
+          $env:RUNNER_TEMP
         ) | Where-Object { $_ } | Select-Object -Unique
         foreach ($path in $paths) {
           try {
@@ -26,44 +37,40 @@ runs:
             Write-Warning "Could not exclude '$path' from Windows Defender: $_"
           }
         }
-        $processes = @(
-          'rustc.exe',
-          'cargo.exe',
-          'lld-link.exe',
-          'link.exe',
-          'cargo-nextest.exe',
-          'cargo-about.exe',
-          'ISCC.exe'
-        )
-        foreach ($proc in $processes) {
-          try {
-            Add-MpPreference -ExclusionProcess $proc -ErrorAction Stop
-          } catch {
-            Write-Warning "Could not exclude '$proc' from Windows Defender: $_"
-          }
-        }
 
     - name: Use lld-link for Windows MSVC linking
       shell: pwsh
+      env:
+        RUNNER_ARCH: ${{ runner.arch }}
       run: |
         $ErrorActionPreference = 'Stop'
-        $arch = $env:PROCESSOR_ARCHITECTURE
-        if ($arch -eq 'ARM64') {
+        $isArm64 = (
+          $env:RUNNER_ARCH -eq 'ARM64' -or
+          $env:PROCESSOR_ARCHITECTURE -eq 'ARM64' -or
+          $env:PROCESSOR_ARCHITEW6432 -eq 'ARM64'
+        )
+        if ($isArm64) {
           $targetVar = 'CARGO_TARGET_AARCH64_PC_WINDOWS_MSVC_LINKER'
           $vsLlvmArch = 'ARM64'
         } else {
           $targetVar = 'CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER'
           $vsLlvmArch = 'x64'
         }
+        # Only resolve lld-link.exe from admin-owned Program Files installs,
+        # never from PATH, so release builds cannot pick up a user-writable linker.
         $candidates = @(
-          (Get-ChildItem -Path "C:\Program Files\Microsoft Visual Studio\*\*\VC\Tools\Llvm\$vsLlvmArch\bin\lld-link.exe" -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty FullName),
-          (Get-Command lld-link.exe -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty Source),
+          (Get-ChildItem -Path "C:\Program Files\Microsoft Visual Studio\*\*\VC\Tools\Llvm\$vsLlvmArch\bin\lld-link.exe" -ErrorAction SilentlyContinue | Sort-Object FullName -Descending | Select-Object -First 1 -ExpandProperty FullName),
           'C:\Program Files\LLVM\bin\lld-link.exe'
-        ) | Where-Object { $_ -and (Test-Path $_) }
+        ) | Where-Object { $_ -and (Test-Path -LiteralPath $_ -PathType Leaf) }
         $lld = $candidates | Select-Object -First 1
         if ($lld) {
+          if ($lld -match '[\r\n]') {
+            throw "Refusing linker path with control characters: $lld"
+          }
           [System.IO.File]::AppendAllText($env:GITHUB_ENV, "$targetVar=$lld`n")
-          Write-Host "Using $targetVar=$lld"
+          $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $lld).Hash.ToLowerInvariant()
+          Write-Host "Using $targetVar=$lld (sha256=$hash)"
+          & $lld --version
         } else {
-          Write-Warning "lld-link.exe not found; falling back to default MSVC link.exe"
+          Write-Warning "lld-link.exe not found in Visual Studio or C:\Program Files\LLVM; falling back to default MSVC link.exe"
         }

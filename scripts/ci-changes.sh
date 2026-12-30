@@ -52,7 +52,8 @@ native_scripts=(
   scripts/relay-image.sh scripts/tests/test_remote_browser_feedback.py
 )
 code=$(changed \
-  crates assets macos linux LICENSE NOTICE .cargo "${native_scripts[@]}" .github/workflows/ci.yml \
+  crates assets macos linux LICENSE NOTICE .cargo "${native_scripts[@]}" \
+  .github/workflows/ci.yml .github/actions/windows-build-env \
   Cargo.toml Cargo.lock rust-toolchain.toml rustfmt.toml .rustfmt.toml \
   clippy.toml .clippy.toml justfile mise.toml cliff.toml \
   ':(exclude)**/*.md' \
@@ -82,7 +83,7 @@ windows_package=$(changed \
   crates/sheprd-launcher crates/sheprd-gpui/src/lib.rs crates/sheprd-gpui/src/main.rs \
   crates/sheprd-gpui/build.rs crates/sheprd-gpui/windows_resource.rs \
   assets/icons/Sheprd.ico assets/icons/Sheprd-worktree.ico assets/icons/windows \
-  .github/workflows/ci.yml)
+  .github/workflows/ci.yml .github/actions/windows-build-env)
 # The Windows GUI tests launch the whole app, so they cover what sheprd.exe
 # links, minus the crates it never links and each crate's own unit tests
 # (`tests.rs`, `tests/`, `*_tests.rs`, `*_tests/`), which other jobs run.
@@ -104,7 +105,7 @@ if [[ "$windows_native" == false ]]; then
     crates/sheprd-gpui/tests/live_gui.rs crates/sheprd-gpui/tests/support \
     crates/test-support/sandbox.rs crates/sheprd-updater/src/windows/tests.rs \
     scripts/install-herdr-windows.py scripts/set-display-resolution.ps1 \
-    scripts/ci-changes.sh .github/workflows/ci.yml)
+    scripts/ci-changes.sh .github/workflows/ci.yml .github/actions/windows-build-env)
 fi
 [[ "$EVENT" == pull_request ]] || windows_native=$code
 # The macOS release builds differ from the debug checks in their profile,
