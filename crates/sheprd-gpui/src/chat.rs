@@ -85,7 +85,9 @@ mod talk;
 pub(crate) mod team;
 mod terminal;
 mod text;
-pub(crate) use text::{LONG_TURN_MS, is_long_turn};
+#[cfg(test)]
+pub(crate) use text::LONG_TURN_MS;
+pub(crate) use text::is_long_turn;
 mod times;
 mod tool_pane;
 mod tool_state;

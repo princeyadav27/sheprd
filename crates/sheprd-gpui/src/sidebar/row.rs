@@ -27,9 +27,11 @@ pub(super) mod shared_mark;
 
 use agent_mark::{agent_icon_size, agent_mark, role_column, role_slot};
 pub(crate) use badge::compact;
+#[cfg(test)]
+pub(super) use badge::overdue_pill_height;
 pub(super) use badge::{
-    Counts, PrBadge, RowBadge, Upstream, overdue_pill, overdue_pill_height, overdue_pill_width,
-    read_only_mark, visible_chars,
+    Counts, PrBadge, RowBadge, Upstream, overdue_pill, overdue_pill_width, read_only_mark,
+    visible_chars,
 };
 use configured::configured_lines;
 pub(crate) use configured::styled;
