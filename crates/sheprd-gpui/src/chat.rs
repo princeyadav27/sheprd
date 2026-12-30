@@ -52,6 +52,7 @@ pub(crate) mod page;
 pub(crate) mod pasted;
 pub(crate) mod pending_draft;
 mod pick;
+pub(crate) mod pr_descriptions;
 pub(crate) mod prepared;
 #[cfg(feature = "integration-test")]
 pub(crate) mod preview;
@@ -85,6 +86,7 @@ pub(crate) mod team;
 mod terminal;
 mod text;
 pub(crate) use text::{LONG_TURN_MS, is_long_turn};
+mod times;
 mod tool_pane;
 mod tool_state;
 pub(crate) mod turns;
@@ -95,6 +97,7 @@ pub(crate) mod view;
 pub(crate) mod visual;
 pub(crate) mod widgets;
 mod window;
+pub(crate) use window::space_title::first_prompt_label;
 
 pub(crate) use auto_convert::Typed;
 // The host map draws its diagram as chat answers do.
