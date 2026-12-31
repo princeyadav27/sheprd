@@ -178,6 +178,49 @@ pub fn private_file() -> std::fs::OpenOptions {
     std::fs::OpenOptions::new()
 }
 
+/// Canonicalizes `path` and, on Windows, strips plain verbatim prefixes
+/// (`\\?\` drive paths and `\\?\UNC\` share paths) so paths stored and
+/// looked up in SQLite match plain paths returned by `fs::read_dir`.
+pub(crate) fn canonical(path: &Path) -> std::io::Result<PathBuf> {
+    std::fs::canonicalize(path).map(strip_windows_verbatim)
+}
+
+/// Strips a plain Windows verbatim prefix (`\\?\` or `\\?\UNC\`) from `path`;
+/// returns `path` unchanged on non-Windows platforms and for non-plain forms.
+pub(crate) fn strip_windows_verbatim(path: PathBuf) -> PathBuf {
+    #[cfg(windows)]
+    if let Some(text) = path.to_str() {
+        return PathBuf::from(strip_windows_verbatim_prefix(text).into_owned());
+    }
+    path
+}
+
+/// Strips a Windows verbatim path prefix (`\\?\` for drive paths, `\\?\UNC\`
+/// for UNC shares), leaving forms with no plain Win32 equivalent unchanged.
+#[cfg(any(windows, test))]
+pub(crate) fn strip_windows_verbatim_prefix(path: &str) -> std::borrow::Cow<'_, str> {
+    use std::borrow::Cow;
+
+    let Some(rest) = path.strip_prefix(r"\\?\") else {
+        return Cow::Borrowed(path);
+    };
+    if let Some(unc) = rest.strip_prefix(r"UNC\") {
+        if let Some((server, after_server)) = unc.split_once('\\')
+            && !server.is_empty()
+            && !after_server.is_empty()
+            && !after_server.starts_with('\\')
+        {
+            return Cow::Owned(format!(r"\\{unc}"));
+        }
+        return Cow::Borrowed(path);
+    }
+    let bytes = rest.as_bytes();
+    if bytes.len() >= 3 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':' && bytes[2] == b'\\' {
+        return Cow::Borrowed(rest);
+    }
+    Cow::Borrowed(path)
+}
+
 /// Where a repository keeps its scripts.
 pub fn repository_scripts(repo: &Path) -> PathBuf {
     repo.join(".herdr").join("automations")

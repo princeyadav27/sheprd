@@ -23,3 +23,41 @@ fn the_service_directories_win_over_everything_else() {
     let paths = from(&[("HERDR_AUTOMATE_HOME", "/elsewhere"), (STATE_DIR, "/state")]);
     assert_eq!(paths, Paths::under(Path::new("/elsewhere")));
 }
+
+#[test]
+fn strips_windows_verbatim_drive_and_unc_prefixes() {
+    assert_eq!(
+        strip_windows_verbatim_prefix(
+            r"\\?\C:\Users\dev\AppData\Roaming\herdr-automate\automations\example.luau"
+        ),
+        r"C:\Users\dev\AppData\Roaming\herdr-automate\automations\example.luau"
+    );
+    assert_eq!(
+        strip_windows_verbatim_prefix(r"\\?\d:\repo\.herdr\automations\example.luau"),
+        r"d:\repo\.herdr\automations\example.luau"
+    );
+    assert_eq!(
+        strip_windows_verbatim_prefix(r"\\?\UNC\server\share\automations\example.luau"),
+        r"\\server\share\automations\example.luau"
+    );
+    for unchanged in [
+        r"\\?\GLOBALROOT\Device\HarddiskVolume1\example.luau",
+        r"\\?\Volume{00000000-0000-0000-0000-000000000000}\example.luau",
+        r"\\?\C:",
+        r"\\?\UNC\",
+        r"\\?\UNC\server",
+        r"\\?\UNC\server\",
+        r"\\?\UNC\\share",
+        r"\\?\UNC\server\\share",
+        r"C:\Users\dev\example.luau",
+        r"\\server\share\example.luau",
+        "/tmp/example.luau",
+        "",
+    ] {
+        assert_eq!(
+            strip_windows_verbatim_prefix(unchanged),
+            unchanged,
+            "{unchanged}"
+        );
+    }
+}
