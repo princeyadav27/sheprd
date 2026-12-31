@@ -195,8 +195,21 @@ pub(crate) fn strip_windows_verbatim(path: PathBuf) -> PathBuf {
     path
 }
 
+/// The longest path Win32 accepts without the verbatim prefix.
+#[cfg(any(windows, test))]
+const MAX_PLAIN_PATH: usize = 260;
+
+/// Whether any segment ends with a dot or space, which plain Win32 paths
+/// silently strip (requiring the verbatim prefix to preserve the real path).
+#[cfg(any(windows, test))]
+fn has_trailing_dot_or_space(path: &str) -> bool {
+    path.split('\\').any(|part| part.ends_with(['.', ' ']))
+}
+
 /// Strips a Windows verbatim path prefix (`\\?\` for drive paths, `\\?\UNC\`
-/// for UNC shares), leaving forms with no plain Win32 equivalent unchanged.
+/// for UNC shares), leaving forms with no equivalent plain Win32 path
+/// (including `GLOBALROOT`, `Volume{...}`, paths at or above `MAX_PATH`, and
+/// segments ending in a dot or space) unchanged.
 #[cfg(any(windows, test))]
 pub(crate) fn strip_windows_verbatim_prefix(path: &str) -> std::borrow::Cow<'_, str> {
     use std::borrow::Cow;
@@ -209,13 +222,21 @@ pub(crate) fn strip_windows_verbatim_prefix(path: &str) -> std::borrow::Cow<'_, 
             && !server.is_empty()
             && !after_server.is_empty()
             && !after_server.starts_with('\\')
+            && unc.len() + 2 < MAX_PLAIN_PATH
+            && !has_trailing_dot_or_space(unc)
         {
             return Cow::Owned(format!(r"\\{unc}"));
         }
         return Cow::Borrowed(path);
     }
     let bytes = rest.as_bytes();
-    if bytes.len() >= 3 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':' && bytes[2] == b'\\' {
+    if bytes.len() >= 3
+        && bytes[0].is_ascii_alphabetic()
+        && bytes[1] == b':'
+        && bytes[2] == b'\\'
+        && rest.len() < MAX_PLAIN_PATH
+        && !has_trailing_dot_or_space(&rest[3..])
+    {
         return Cow::Borrowed(rest);
     }
     Cow::Borrowed(path)

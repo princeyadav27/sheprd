@@ -43,6 +43,11 @@ fn strips_windows_verbatim_drive_and_unc_prefixes() {
     for unchanged in [
         r"\\?\GLOBALROOT\Device\HarddiskVolume1\example.luau",
         r"\\?\Volume{00000000-0000-0000-0000-000000000000}\example.luau",
+        r"\\?\C:\work\repo \example.luau",
+        r"\\?\C:\work\repo.\example.luau",
+        r"\\?\C:\work\example.luau ",
+        r"\\?\UNC\server\share \example.luau",
+        r"\\?\UNC\server\share\dir.\example.luau",
         r"\\?\C:",
         r"\\?\UNC\",
         r"\\?\UNC\server",
@@ -60,4 +65,8 @@ fn strips_windows_verbatim_drive_and_unc_prefixes() {
             "{unchanged}"
         );
     }
+    let long = format!(r"\\?\C:\{}\example.luau", "a".repeat(260));
+    assert_eq!(strip_windows_verbatim_prefix(&long), long.as_str());
+    let long_unc = format!(r"\\?\UNC\server\share\{}\example.luau", "a".repeat(260));
+    assert_eq!(strip_windows_verbatim_prefix(&long_unc), long_unc.as_str());
 }
