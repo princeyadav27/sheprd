@@ -11,6 +11,21 @@ The [history-based crate design](desktop-crate-boundaries.md) supersedes
 the rollout order below. The earlier renderer design remains here to
 explain the measurements and the dependency direction.
 
+## Experiment downloads
+
+Extract each ZIP into its own directory outside the checkout. The scripts
+share filenames. Read the included `README.md` for prerequisites, the
+source revision and replay commands. The Markdown files inside the ZIPs
+record the state of the design when each experiment ran.
+
+| Study | Replay and evidence |
+| --- | --- |
+| [Cargo and Bazel](desktop-build/Sheprd-Bazel.zip) | Local action definitions, replay scripts and cache results |
+| [Historical replay](desktop-build/Sheprd-history.zip) | Ten merges, three fixes and paired timings |
+| [Renderer pilot](desktop-build/Sheprd-pilot.zip) | Extraction patch, runner and edit timings |
+| [Crate boundaries](desktop-build/Sheprd-boundary-study.zip) | File groups, change history and ranking scripts |
+| [80% coverage](desktop-build/Sheprd-80-study.zip) | Timestamp and check prototype, samples and optimization models |
+
 ## Could Bazel replace the split?
 
 **Keep Cargo for the local edit loop.** Replay the eight-line production
@@ -149,8 +164,9 @@ matched original control. The pilot rotated the six cases over ten rounds.
 The executable verified the changed values after timing. Both original and
 prototype passed the native demo smoke check on a private X11 display.
 
-The separate pilot archive contains `pilot.patch`, `replay.sh`, the
-measurement scripts, `samples.csv` and `summary.json`. Run the replay from
+The [renderer pilot archive](desktop-build/Sheprd-pilot.zip) contains
+`pilot.patch`, `replay.sh`, the measurement scripts, `samples.csv` and
+`summary.json`. Run the replay from
 the clean source revision above. It builds in a scratch copy. The experiment
 covers small layout and style edits. Larger features, fresh builds, release
 builds, visual parity, embedding and other platforms still need validation

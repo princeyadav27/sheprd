@@ -246,6 +246,11 @@ Retain only independently useful extractions and keep each reversible.
 
 ## How the comparison works
 
+The [crate boundary study archive](desktop-build/Sheprd-boundary-study.zip)
+includes the file membership of each group, per-change evidence and the
+ranking scripts. Extract it outside the checkout and follow `README.md` to
+reproduce the comparison at `1898a67ef4`.
+
 * Use full Git ancestry, keeping the latest 2,000 non-merge commits
   touching `crates/*/src/*.rs`. Split by Git log order into the older
   1,500 and newer 500. Compare with a second view of the latest 1,000
@@ -268,5 +273,4 @@ Retain only independently useful extractions and keep each reversible.
 * Current paths miss deletions, old names and platform-specific code.
   Test-only changes inside a compiled file can count, and files containing
   host logic can overstate opportunities. Whole-manifest guards may
-  undercount. The line counts include comments and gated code. The
-  archived analysis includes exact file membership and per-change evidence.
+  undercount. The line counts include comments and gated code.

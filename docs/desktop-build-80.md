@@ -179,9 +179,13 @@ or cross-platform parity. Production packages and app behavior are unchanged.
 
 ## Reproduction notes
 
-The companion archive includes timing samples, probes, a scratch replay,
-the input list, per-change CSV and exact optimization models. For developer
-edits take the first 2,000 non-merge changes to Rust under crate source
+Download the [80% study archive](desktop-build/Sheprd-80-study.zip) for
+timing samples, probes, a scratch replay, the input list, per-change CSV
+and exact optimization models. Extract it outside the checkout and follow
+`README.md` for the timing and history runs. The [experiment index](desktop-build-plan.md#experiment-downloads)
+links the earlier controls and renderer pilot.
+
+For developer edits take the first 2,000 non-merge changes to Rust under crate source
 directories in Git log order (December 6–29, 2026). For integrated changes
 use the latest 1,000 first-parent diffs (November 28–December 29). Keep
 repeated commits and do not combine the two views. Intersect paths with
